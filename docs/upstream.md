@@ -85,7 +85,7 @@ Then, by hand:
 ```sh
 C=target/debug/encore-cli
 $C resolve 4D7u5KF7SP8 --diagnostics                  # signed out, the default clients
-$C resolve 4D7u5KF7SP8 --client web_embedded --diagnostics
+$C resolve 4D7u5KF7SP8 --client tv_samsung --diagnostics  # the client signed-in plays start with
 $C resolve SZJvDhaSDnc --diagnostics                  # age-restricted: the age message
 $C --auth session resolve 4D7u5KF7SP8 --diagnostics   # signed in (reads the stored session)
 ENCORE_DATA_DIR=/tmp/e ENCORE_CACHE_DIR=/tmp/e $C --auth anonymous play 52fNscjkST4 --seek 200 --secs 30
@@ -101,8 +101,10 @@ asking again is how an address gets flagged.
   (the best seen wins at the end). Fewer requests per song.
 - **No `web`, `web_safari`; no `web_music` signed in.** They are SABR-only
   or need a GVS PO token, and Encore has no PO token source. `web_creator`
-  is planned as upstream for age verification and skipped by its PO token
-  policy. Premium isn't detected, so the Premium exemptions never apply.
+  is planned as upstream for age verification and `web_embedded` where
+  upstream has it, and both are skipped by their PO token policies
+  (`web_embedded` shares `web`'s since yt-dlp ee25591). Premium isn't
+  detected, so the Premium exemptions never apply.
 - **`web_embedded` and `tv` close both lists** as later fallbacks. (`tv`
   answers "The page needs to be reloaded" signed out at the pinned commit,
   for yt-dlp too.)
@@ -110,9 +112,12 @@ asking again is how an address gets flagged.
   until a bot check), not for every video. Encore never reads the watch
   page's own player response or formats.
 - **The player is found through the iframe API**, never the watch page's
-  ytcfg, and always the `main` variant (yt-dlp's default).
+  ytcfg, and always the `tv` variant (yt-dlp's default since fa9a871; ejs
+  0.8.0 can't read the `main` variant of player `b485e332`). Upstream's
+  temporary cut of a ytcfg `STS` to five digits doesn't apply: Encore reads
+  the timestamp from the player.
 - **Made for kids** is not looked for in the watch page: any visionOS
-  refusal moves on to `web_embedded`.
+  refusal moves on to `ios_producer` (signed out) and `web_embedded`.
 - **Only https audio formats.** No HLS, DASH manifests, SABR, live or OTF.
 - **The solver runs in-process** on QuickJS-ng with memory, stack and time
   limits, a fresh runtime per solve, and the preprocessed player kept in

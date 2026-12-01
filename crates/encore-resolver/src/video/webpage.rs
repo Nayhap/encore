@@ -1,10 +1,10 @@
 //! The signed-out session: the watch page's cookies and visitor.
 //!
 //! Upstream: yt-dlp `yt_dlp/extractor/youtube/_video.py` at the commit in
-//! `upstream.toml`: `_download_initial_webpage` (3805-3820: the watch page
+//! `upstream.toml`: `_download_initial_webpage` (3822-3837: the watch page
 //! with `bpctr=9999999999&has_verified=1`), and `_base.py`
-//! `_initialize_consent` / `_initialize_pref` (675-692), `extract_ytcfg`
-//! and `_extract_visitor_data` (941-958). yt-dlp's cookie jar keeps what
+//! `_initialize_consent` / `_initialize_pref` (692-709), `extract_ytcfg`
+//! and `_extract_visitor_data` (958-975). yt-dlp's cookie jar keeps what
 //! the page sets (`YSC`, `VISITOR_INFO1_LIVE`, `__Secure-YNID`, …) and
 //! sends it with every `/player` call; without them YouTube answers a
 //! signed-out TV client with a bot check.

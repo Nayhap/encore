@@ -1,11 +1,11 @@
 //! Audio formats of a player response, the one Encore plays, its URL.
 //!
 //! Upstream: yt-dlp `yt_dlp/extractor/youtube/_video.py` at the commit in
-//! `upstream.toml`: `_extract_formats_and_subtitles` (3227-3620:
+//! `upstream.toml`: `_extract_formats_and_subtitles` (3240-3637:
 //! `get_language_code_and_preference`, `get_stream_id`,
 //! `process_format_stream`, `process_https_formats` with its live, OTF,
 //! DRM, PO token and SABR checks, the signature and `n` URL rebuild), and
-//! `_get_available_at_timestamp` (3822-3859). The choice among formats is
+//! `_get_available_at_timestamp` (3839-3876). The choice among formats is
 //! Encore's (D5), moved here from the old helper's `pick()`.
 
 use serde_json::Value;
@@ -183,7 +183,7 @@ pub fn pick(cands: &[Candidate]) -> Option<&Candidate> {
 }
 
 /// The playable URL: the signature appended under `sp`, `n` replaced
-/// (`_video.py:3560-3580`). Only https URLs on googlevideo.com come out.
+/// (`_video.py:3573-3593`). Only https URLs on googlevideo.com come out.
 pub fn build_url(c: &Candidate, sig: Option<&str>, n: Option<&str>) -> Option<String> {
     let mut u = url::Url::parse(&c.url).ok()?;
     if u.scheme() != "https" || !u.host_str().is_some_and(|h| h.ends_with(".googlevideo.com")) || u.port().is_some() {

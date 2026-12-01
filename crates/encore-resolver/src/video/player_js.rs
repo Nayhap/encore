@@ -1,12 +1,16 @@
 //! The player JavaScript: which one, its signature timestamp, a cache.
 //!
 //! Upstream: yt-dlp `yt_dlp/extractor/youtube/_video.py` at the commit in
-//! `upstream.toml`: `_PLAYER_JS_VARIANT_MAP` (1885-1897),
-//! `_construct_player_url` (2104), `_download_player_url` (2157, the
-//! iframe API fallback, which is how Encore always finds the player: it
-//! fetches no watch page or ytcfg), `_extract_player_info` (2195),
-//! `_extract_signature_timestamp` (2228-2257). Encore always uses the
-//! `main` variant, as yt-dlp does by default (`_DEFAULT_PLAYER_JS_VARIANT`).
+//! `upstream.toml`: `_DEFAULT_PLAYER_JS_VARIANT` and
+//! `_PLAYER_JS_VARIANT_MAP` (1885-1898), `_construct_player_url` (2110),
+//! `_download_player_url` (2163, the iframe API fallback, which is how
+//! Encore always finds the player: it fetches no watch page or ytcfg),
+//! `_extract_player_info` (2201), `_extract_signature_timestamp`
+//! (2234-2268). Encore always uses the `tv` variant, as yt-dlp does by
+//! default since the `main` variant of player `b485e332` stopped solving
+//! (yt-dlp fa9a871, issue 18123). Upstream's temporary cut of a ytcfg
+//! `STS` to five digits (2244-2251) doesn't apply: Encore reads the
+//! timestamp from the player, five digits, as before.
 
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
@@ -17,8 +21,11 @@ use regex::Regex;
 
 use crate::jsc::PlayerScript;
 
-/// `_PLAYER_JS_VARIANT_MAP['main']`.
-pub const MAIN_VARIANT: (&str, &str) = ("main", "player_ias.vflset/en_US/base.js");
+/// `_PLAYER_JS_VARIANT_MAP[_DEFAULT_PLAYER_JS_VARIANT]`.
+pub const VARIANT: (&str, &str) = ("tv", "tv-player-ias.vflset/tv-player-ias.js");
+/// The variants whose files Encore has kept on disk: this one, and `main`,
+/// which Encore used before (its files are tidied away like old ones).
+const KEPT_VARIANTS: &[&str] = &["tv", "main"];
 const IFRAME_API: &str = "https://www.youtube.com/iframe_api";
 /// How long a player id from the iframe API is used before asking again.
 const PLAYER_ID_TTL: Duration = Duration::from_secs(3600);
@@ -41,9 +48,9 @@ pub fn signature_timestamp(code: &str) -> Option<u32> {
     STS_RE.captures(code).and_then(|c| c["sts"].parse().ok())
 }
 
-/// `_construct_player_url(player_id=...)` for the main variant.
+/// `_construct_player_url(player_id=...)` for the default variant.
 pub fn player_url(id: &str) -> String {
-    format!("https://www.youtube.com/s/player/{id}/{}", MAIN_VARIANT.1)
+    format!("https://www.youtube.com/s/player/{id}/{}", VARIANT.1)
 }
 
 /// A player ready to solve with.
@@ -75,6 +82,11 @@ fn valid_id(id: &str) -> bool {
     (8..=16).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_hexdigit())
 }
 
+/// One of our own player files: `<hex id>-<variant>.js`.
+fn is_player_file(name: &str) -> bool {
+    KEPT_VARIANTS.iter().any(|v| name.strip_suffix(".js").and_then(|n| n.strip_suffix(v)).and_then(|n| n.strip_suffix('-')).is_some_and(valid_id))
+}
+
 impl PlayerJs {
     pub fn new(http: reqwest::Client, cache_dir: PathBuf) -> Self {
         PlayerJs { http, dir: cache_dir.join("player"), id: Mutex::new(None), current: Mutex::new(None) }
@@ -94,9 +106,9 @@ impl PlayerJs {
             && let Ok(rd) = std::fs::read_dir(&self.dir) {
                 for e in rd.flatten() {
                     let p = e.path();
-                    // Only our own files: `<hex id>-main.js`.
+                    // Only our own files: `<hex id>-<variant>.js`.
                     let name = e.file_name().to_string_lossy().to_string();
-                    if name.ends_with("-main.js") && e.file_type().is_ok_and(|t| t.is_file()) {
+                    if is_player_file(&name) && e.file_type().is_ok_and(|t| t.is_file()) {
                         let _ = std::fs::remove_file(p);
                     }
                 }
@@ -132,11 +144,11 @@ impl PlayerJs {
     /// The current player, fetched or read from the disk cache.
     pub async fn get(&self) -> Result<Player, PlayerJsError> {
         let id = self.player_id().await?;
-        let key = format!("{id}/{}", MAIN_VARIANT.0);
+        let key = format!("{id}/{}", VARIANT.0);
         if let Some(p) = self.current.lock().clone().filter(|p| p.script.id == key) {
             return Ok(p);
         }
-        let file = self.dir.join(format!("{id}-{}.js", MAIN_VARIANT.0));
+        let file = self.dir.join(format!("{id}-{}.js", VARIANT.0));
         // A cached file larger than a player is never read in.
         let cached = std::fs::metadata(&file).ok().filter(|m| m.len() as usize <= MAX_PLAYER_BYTES).and_then(|_| std::fs::read_to_string(&file).ok());
         let code = match cached {
@@ -166,7 +178,7 @@ impl PlayerJs {
                 .into_iter()
                 .flatten()
                 .flatten()
-                .filter(|e| e.file_name().to_string_lossy().ends_with("-main.js"))
+                .filter(|e| is_player_file(&e.file_name().to_string_lossy()))
                 .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
                 .collect();
             files.sort();
@@ -189,7 +201,17 @@ mod tests {
         assert_eq!(player_id_from_iframe_api(js).as_deref(), Some("9fcf08e8"));
         assert_eq!(player_id_from_iframe_api("https://www.youtube.com/s/player/0123abcd/x.js").as_deref(), Some("0123abcd"));
         assert_eq!(player_id_from_iframe_api("player/xyz"), None);
-        assert_eq!(player_url("9fcf08e8"), "https://www.youtube.com/s/player/9fcf08e8/player_ias.vflset/en_US/base.js");
+        assert_eq!(player_url("9fcf08e8"), "https://www.youtube.com/s/player/9fcf08e8/tv-player-ias.vflset/tv-player-ias.js");
+    }
+
+    #[test]
+    fn only_our_player_files_are_tidied() {
+        assert!(is_player_file("b485e332-tv.js"));
+        assert!(is_player_file("9fcf08e8-main.js"), "the main variant Encore kept before");
+        assert!(!is_player_file("b485e332-tv.pre"));
+        assert!(!is_player_file("b485e332-es6.js"));
+        assert!(!is_player_file("notes-tv.js"));
+        assert!(!is_player_file("-tv.js"));
     }
 
     #[test]

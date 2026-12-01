@@ -44,8 +44,8 @@ use video::player_js::{Player, PlayerJs, PlayerJsError};
 use video::webpage;
 
 /// yt-dlp's version and commit the extractor was ported from.
-pub const YT_DLP_VERSION: &str = "2026.10.26";
-pub const YT_DLP_COMMIT: &str = "b77c930";
+pub const YT_DLP_VERSION: &str = "2026.11.23";
+pub const YT_DLP_COMMIT: &str = "72a28cf";
 pub use jsc::ejs::EJS_VERSION;
 pub use jsc::quickjs::ENGINE;
 
@@ -137,9 +137,9 @@ pub struct EngineStatus {
     pub solver: String,
     /// "quickjs-ng 0.16.2"
     pub engine: String,
-    /// "yt-dlp 2026.10.26 (b77c930)"
+    /// "yt-dlp 2026.11.23 (72a28cf)"
     pub extractor: String,
-    /// The player script in use (`9fcf08e8/main`), once one was fetched.
+    /// The player script in use (`b485e332/tv`), once one was fetched.
     pub player: Option<String>,
     /// Set while the last resolve failed for a reason only an update fixes.
     pub notice: Option<String>,
@@ -734,7 +734,7 @@ impl NativeResolver {
             Playability::AgeGated => return Err(Cause::AgeGated),
             Playability::Challenged(ch) => return Err(Cause::Challenged(ch)),
             // An ERROR from visionOS may be "made for kids": another client
-            // may play it, so it is no reason to stop (`_video.py:3144`).
+            // may play it, so it is no reason to stop (`_video.py:3155`).
             // Embedded errors ("Error code: 152") are the embed's, too.
             Playability::Restricted(Restriction::Removed) if c.key == "visionos" || c.is_embedded() => return Err(Cause::ClientRefused),
             Playability::Restricted(r) => return Err(Cause::Restricted(r)),

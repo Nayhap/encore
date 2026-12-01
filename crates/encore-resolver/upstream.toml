@@ -6,9 +6,9 @@
 [yt_dlp]
 repository = "https://github.com/yt-dlp/yt-dlp"
 # The commit the ported modules were read at (git log -1 on master).
-commit = "b77c9304e1c4220cca450c583491904daf8455af"
-# yt_dlp/version.py at that commit; its RELEASE_GIT_HEAD is c91f8de.
-version = "2026.10.26"
+commit = "72a28cf0ef9e4d7a73af4baaa8c33fce63f6c3a5"
+# yt_dlp/version.py at that commit; its RELEASE_GIT_HEAD is 696c067.
+version = "2026.11.23"
 
 [ejs]
 repository = "https://github.com/yt-dlp/ejs"
@@ -29,6 +29,8 @@ quickjs_ng = "0.16.2"
 
 [fixtures]
 # Player ids of the solver corpus: ejs tests.ts, plus 5e55da5a (tv) from
-# yt-dlp test/test_jsc/test_ejs_integration.py. Fetched and cached by
-# tests/ejs_players.rs, never committed (they are YouTube's code).
-players = ["74edf1a3", "901741ab", "e7573094", "9fcf08e8", "21cd2156", "76ad2fe8", "631d3938", "5e55da5a"]
+# yt-dlp test/test_jsc/test_ejs_integration.py, plus b485e332 from ejs
+# tests.ts at 6ff3d801128fa7494140d7ec833d5f36f614916b (the variants ejs
+# 0.8.0 reads). Fetched and cached by tests/ejs_players.rs, never committed
+# (they are YouTube's code).
+players = ["74edf1a3", "901741ab", "e7573094", "9fcf08e8", "21cd2156", "76ad2fe8", "631d3938", "5e55da5a", "b485e332"]

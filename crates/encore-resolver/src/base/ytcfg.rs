@@ -1,10 +1,10 @@
 //! A client's ytcfg: the page config some clients need before `/player`.
 //!
 //! Upstream: yt-dlp `yt_dlp/extractor/youtube/_base.py` at the commit in
-//! `upstream.toml`: `_download_ytcfg` (1013-1048: which page per client,
+//! `upstream.toml`: `_download_ytcfg` (1030-1065: which page per client,
 //! the `_fix_embedded_ytcfg` and the signed-out `tv` `appInstallData`
-//! workaround), `extract_ytcfg` (951) and the `_ytcfg_get_safe` lookups of
-//! `generate_api_headers`; `_video.py:2948-2953` (`encryptedHostFlags`).
+//! workaround), `extract_ytcfg` (968) and the `_ytcfg_get_safe` lookups of
+//! `generate_api_headers`; `_video.py:2959-2964` (`encryptedHostFlags`).
 //! Without it, `web_embedded` answers "Error code: 152" and `tv` "The page
 //! needs to be reloaded".
 

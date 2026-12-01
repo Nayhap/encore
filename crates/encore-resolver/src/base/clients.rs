@@ -2,8 +2,8 @@
 //!
 //! Upstream: yt-dlp `yt_dlp/extractor/youtube/_base.py` at the commit in
 //! `upstream.toml`: the PO token policy dataclasses (lines 36-69),
-//! `INNERTUBE_CLIENTS` (97-405, as data in `innertube_clients.json`) and
-//! `build_innertube_clients` (430-458, the defaults below). Keep the
+//! `INNERTUBE_CLIENTS` (97-422, as data in `innertube_clients.json`) and
+//! `build_innertube_clients` (447-475, the defaults below). Keep the
 //! upstream names, so a diff of `_base.py` reads straight across.
 
 use std::collections::BTreeMap;
@@ -106,7 +106,7 @@ impl InnertubeClient {
     }
 }
 
-/// `gvs_pot_required` (`_video.py:3267`).
+/// `gvs_pot_required` (`_video.py:3280`).
 pub fn gvs_pot_required(policy: GvsPoTokenPolicy, is_premium_subscriber: bool, has_player_token: bool) -> bool {
     policy.required && !(policy.not_required_with_player_token && has_player_token) && !(policy.not_required_for_premium && is_premium_subscriber)
 }
@@ -163,6 +163,8 @@ mod tests {
 
         let emb = client("web_embedded").unwrap();
         assert!(emb.is_embedded());
+        assert!(gvs_pot_required(emb.gvs_policy(StreamingProtocol::Https), false, false), "web_embedded shares web's PO token policies");
+        assert!(!client("ios_producer").unwrap().require_js_player);
         assert_eq!(emb.innertube_context["thirdParty"]["embedUrl"], "https://www.reddit.com/");
 
         let music = client("web_music").unwrap();
@@ -179,6 +181,6 @@ mod tests {
     fn the_table_is_from_the_pinned_commit() {
         let pins = include_str!("../../upstream.toml");
         assert!(pins.contains(&format!("commit = \"{}\"", data_commit())), "innertube_clients.json was ported at another yt-dlp commit than upstream.toml pins");
-        assert_eq!(INNERTUBE_CLIENTS.len(), 14);
+        assert_eq!(INNERTUBE_CLIENTS.len(), 15);
     }
 }

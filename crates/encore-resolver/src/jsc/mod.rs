@@ -80,13 +80,13 @@ pub fn validate(request: &ChallengeRequest, results: ChallengeResults) -> Challe
 }
 
 /// The synthetic signature challenge for a signature length
-/// (`_video.py:3323`: `''.join(map(chr, range(spec_id)))`).
+/// (`_video.py:3336`: `''.join(map(chr, range(spec_id)))`).
 pub fn sig_spec_challenge(len: usize) -> String {
     (0..len as u32).filter_map(char::from_u32).collect()
 }
 
 /// The permutation a solved spec challenge describes: output position →
-/// input position (`_video.py:3330`: `[ord(c) for c in result]`).
+/// input position (`_video.py:3343`: `[ord(c) for c in result]`).
 pub fn sig_permutation(result: &str) -> Vec<usize> {
     result.chars().map(|c| c as usize).collect()
 }

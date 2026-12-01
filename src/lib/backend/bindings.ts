@@ -1006,9 +1006,9 @@ export type EngineStatus_Deserialize = {
 	solver: string,
 	/**  "quickjs-ng 0.16.2" */
 	engine: string,
-	/**  "yt-dlp 2026.10.26 (b77c930)" */
+	/**  "yt-dlp 2026.11.23 (72a28cf)" */
 	extractor: string,
-	/**  The player script in use (`9fcf08e8/main`), once one was fetched. */
+	/**  The player script in use (`b485e332/tv`), once one was fetched. */
 	player?: string | null,
 	/**  Set while the last resolve failed for a reason only an update fixes. */
 	notice?: string | null,
@@ -1020,9 +1020,9 @@ export type EngineStatus_Serialize = {
 	solver: string,
 	/**  "quickjs-ng 0.16.2" */
 	engine: string,
-	/**  "yt-dlp 2026.10.26 (b77c930)" */
+	/**  "yt-dlp 2026.11.23 (72a28cf)" */
 	extractor: string,
-	/**  The player script in use (`9fcf08e8/main`), once one was fetched. */
+	/**  The player script in use (`b485e332/tv`), once one was fetched. */
 	player: string | null,
 	/**  Set while the last resolve failed for a reason only an update fixes. */
 	notice: string | null,
