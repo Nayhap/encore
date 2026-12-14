@@ -15,6 +15,12 @@ export default defineConfig(() => ({
     __ENCORE_SENTRY_DSN__: JSON.stringify(process.env.ENCORE_SENTRY_FRONTEND_DSN ?? ""),
     __ENCORE_VERSION__: JSON.stringify(pkg.version),
   },
+  // With reports built in, hidden source maps for Sentry: written beside
+  // the files but not referenced from them. release.yml uploads them and
+  // takes them out of build/ before Tauri embeds it (D39).
+  build: {
+    sourcemap: process.env.ENCORE_SENTRY_FRONTEND_DSN ? /** @type {const} */ ("hidden") : false,
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

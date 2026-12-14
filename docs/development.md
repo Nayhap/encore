@@ -269,12 +269,29 @@ how to pull a release and who holds the signing key are in
 
 - **Signing.** Release builds sign each updater package with a minisign
   key: `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
-  are Actions secrets, given to the build step only. The public key is
+  are Actions secrets, given to the bundling step only. The public key is
   `plugins.updater.pubkey` in `tauri.conf.json`. `tauri.conf.json` has
   `bundle.createUpdaterArtifacts` off, so `bun run tauri build`, CI and
   forks need no key; the release workflow turns it on with
   `--config '{"bundle":{"createUpdaterArtifacts":true}}'`. To build signed
   packages locally, set both variables and pass the same option.
+- **Error reports.** `ENCORE_SENTRY_DSN` and `ENCORE_SENTRY_FRONTEND_DSN`
+  (Actions secrets) are built into release builds (D39).
+  `SENTRY_AUTH_TOKEN`, an organisation token for `nayhap`, uploads the
+  Rust debug files (dSYMs, PDB, `encore.debug`) and the UI's source maps,
+  and is given to those two upload steps only. The release workflow builds
+  with line tables (`CARGO_PROFILE_RELEASE_DEBUG=line-tables-only`, plus the
+  split and strip settings per system in its matrix) and bundles in a
+  second step, after Linux's debug info is split off. To make the same
+  files locally on a Mac:
+
+  ```sh
+  ENCORE_SENTRY_FRONTEND_DSN=… bun run build      # hidden .map files in build/
+  npx @sentry/cli@4.8.0 sourcemap inject build    # then move the .map files out
+  CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO=packed \
+    bun run tauri build --no-bundle --config '{"build":{"beforeBuildCommand":null}}'
+  npx @sentry/cli@4.8.0 debug-files check target/release/encore.dSYM/Contents/Resources/DWARF/encore
+  ```
 - **The manifest.** `scripts/release-manifest.sh <tag> <dist>` writes
   `latest.json` from the release's files and refuses on a missing or
   doubled platform, a version that differs from the tag, or a signature
