@@ -49,6 +49,10 @@ tauri-plugin-single-instance = "2"
 # In-app updates (D24), driven from Rust only.
 tauri-plugin-updater = "~2.14"
 semver = "1"
+# Error reports (D39), opt-in and only in builds given a DSN: errors and
+# panics, `tracing` errors as events and warnings as breadcrumbs, over
+# the rustls reqwest Encore already uses. No logs, metrics or sessions.
+sentry = { version = "0.49.6", default-features = false, features = ["backtrace", "contexts", "panic", "debug-images", "tracing", "reqwest", "rustls"] }
 
 # features: one block per lane, appended to only by that lane.
 # features: playback (lane A)
@@ -82,3 +86,7 @@ objc2-foundation = { version = "0.3", features = ["NSProcessInfo", "NSString", "
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_Input_KeyboardAndMouse"] }
+
+[dev-dependencies]
+# `sentry::test`: the error report gate and scrubber run as Sentry runs them (D39).
+sentry = { version = "0.49.6", default-features = false, features = ["test"] }

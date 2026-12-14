@@ -107,6 +107,24 @@ Discord presence needs a Discord application id, set as
 `ENCORE_DISCORD_APP_ID` when building; without it the Discord row is hidden
 and the feature is left out.
 
+Error reports (D39) need Encore's Sentry keys (DSNs), set when building:
+`ENCORE_SENTRY_DSN` for the Rust side and `ENCORE_SENTRY_FRONTEND_DSN` for
+the UI. Without them the setting is hidden and nothing is sent. They are
+not secret (they can only send events) but stay out of the repository:
+
+```sh
+set -a; . ~/.config/encore-sentry.env; set +a   # the two variables
+bun run tauri build --bundles app
+```
+
+To see reports work, build with the keys, turn on **Settings → Playback →
+Send error reports**, and look for the event in the Sentry project. The UI
+alone: `ENCORE_SENTRY_FRONTEND_DSN=… bun run dev`, then open
+<http://localhost:1420/?reports> (`?reports` starts with them on; without it
+the one-time offer shows after a few seconds). The scrubbers and the
+consent gate have tests: `cargo test -p encore reports`,
+`cargo test -p encore-core redact` and `bun test src/lib/reportScrub.test.ts`.
+
 ## Test
 
 ```sh

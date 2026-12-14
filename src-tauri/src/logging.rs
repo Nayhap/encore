@@ -31,20 +31,23 @@ pub fn init(dir: &Path) {
     let filter = tracing_subscriber::EnvFilter::try_from_env("ENCORE_LOG").unwrap_or_else(|_| "info".into());
     // The updater plugin logs whole release manifests at debug level.
     let filter = filter.add_directive("tauri_plugin_updater=info".parse().expect("directive"));
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_ansi(false)
-        .with_writer(move || RedactingWriter::new(fw))
-        .try_init();
+    use tracing_subscriber::prelude::*;
+    let file = tracing_subscriber::fmt::layer().with_ansi(false).with_writer(move || RedactingWriter::new(fw));
+    // Error reports (D39), sent only while the user has them on.
+    let _ = tracing_subscriber::registry().with(filter).with(file).with(crate::reports::layers()).try_init();
     // Release builds abort on panic, which would leave no trace of why
     // Encore closed. Record the panic (redacted, like everything else) first.
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
-        tracing::error!(thread = %thread, "Encore crashed: {info}");
+        tracing::error!(target: CRASH_TARGET, thread = %thread, "Encore crashed: {info}");
         default_hook(info);
     }));
     tracing::info!("Encore {} starting on {} {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS, std::env::consts::ARCH);
 }
 
 const MAX_LOG_BYTES: u64 = 8 * 1024 * 1024;
+
+/// The crash line's target: error reports leave it out, since the panic
+/// itself is reported with its stack (D39).
+pub const CRASH_TARGET: &str = "encore::crash";

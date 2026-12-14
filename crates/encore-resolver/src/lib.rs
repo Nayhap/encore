@@ -145,6 +145,28 @@ pub struct EngineStatus {
     pub notice: Option<String>,
 }
 
+/// A resolve that ended in [`NEEDS_UPDATE`], for an error report (D39).
+/// Never a URL, a cookie, a challenge value or the song's id.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NeedsUpdate {
+    /// What broke, the same for every song it breaks: `solver`,
+    /// `player_js`, `sabr`, `unreadable` or `po_token`.
+    pub cause: &'static str,
+    /// The client whose answer it was.
+    pub client: String,
+    /// The cause in its own words (the solver's or the player fetch's).
+    pub detail: String,
+    /// The player script (`9fcf08e8/tv`), once one was fetched.
+    pub player: Option<String>,
+    pub signed_in: bool,
+    /// Every client asked, as `encore-cli resolve --diagnostics` sums them
+    /// up: its outcome, playability status and formats, never its reason
+    /// (that can name the song or its label).
+    pub attempts: Vec<String>,
+}
+
+pub type NeedsUpdateHook = Arc<dyn Fn(NeedsUpdate) + Send + Sync>;
+
 /// Why one client gave nothing, before it becomes a D4 kind.
 #[derive(Clone, Debug, PartialEq)]
 enum Cause {
@@ -213,6 +235,53 @@ impl Cause {
     fn overrides_streams(&self) -> bool {
         matches!(self, Cause::Challenged(_) | Cause::Unauthorized)
     }
+
+    /// The name of a cause only an update fixes, as [`NeedsUpdate`] gives it.
+    fn update_slug(&self) -> Option<&'static str> {
+        Some(match self {
+            Cause::Solver(_) => "solver",
+            Cause::PlayerJs(_) => "player_js",
+            Cause::Sabr => "sabr",
+            Cause::Unreadable => "unreadable",
+            Cause::PoTokenRequired => "po_token",
+            _ => return None,
+        })
+    }
+}
+
+/// The refusal [`failure`] made into [`NEEDS_UPDATE`], with its client:
+/// the first route Encore couldn't open, or a PO token when every client
+/// needed one.
+fn update_cause(refusals: &[(String, Cause)]) -> Option<&(String, Cause)> {
+    refusals
+        .iter()
+        .find(|(_, c)| matches!(c, Cause::Solver(_) | Cause::PlayerJs(_) | Cause::Sabr | Cause::Unreadable))
+        .or_else(|| refusals.first().filter(|_| refusals.iter().all(|(_, c)| *c == Cause::PoTokenRequired)))
+}
+
+fn needs_update(video_id: &str, refusals: &[(String, Cause)], diag: &Diagnostics) -> Option<NeedsUpdate> {
+    let (client, cause) = update_cause(refusals)?;
+    let detail = match cause {
+        Cause::Solver(m) | Cause::PlayerJs(m) => m.clone(),
+        c => c.label(),
+    };
+    let attempts = diag
+        .attempts
+        .iter()
+        .map(|a| {
+            let s = &a.skipped;
+            format!("{}: {} (status {}, {} formats, skipped sabr {} drm {} po_token {} live {}, {} ms)", a.client, a.outcome, a.status.as_deref().unwrap_or("-"), a.formats, s.sabr, s.drm, s.po_token, s.live, a.ms)
+        })
+        .collect::<Vec<_>>();
+    let unsong = |s: &str| s.replace(video_id, "<video>");
+    Some(NeedsUpdate {
+        cause: cause.update_slug()?,
+        client: client.clone(),
+        detail: unsong(&detail),
+        player: diag.player.clone(),
+        signed_in: diag.signed_in,
+        attempts: attempts.iter().map(|a| unsong(a)).collect(),
+    })
 }
 
 fn fail(kind: PlayFailureKind, m: impl Into<String>) -> PlayFailure {
@@ -404,6 +473,8 @@ pub struct NativeResolver {
     /// none: encore-ytm's (D37).
     visitor_source: Mutex<Option<VisitorSource>>,
     notice: Mutex<Option<String>>,
+    /// Told of each resolve that ended in [`NEEDS_UPDATE`] (D39).
+    on_needs_update: Mutex<Option<NeedsUpdateHook>>,
     /// Counts the signed-out sessions (part of the cache key).
     anon_generation: std::sync::atomic::AtomicU64,
     /// Encore is quitting or installing an update (D24).
@@ -433,6 +504,7 @@ impl NativeResolver {
             anon: tokio::sync::Mutex::new(None),
             visitor_source: Mutex::new(None),
             notice: Mutex::new(None),
+            on_needs_update: Mutex::new(None),
             anon_generation: std::sync::atomic::AtomicU64::new(0),
             closed: AtomicBool::new(false),
             closing: tokio::sync::Notify::new(),
@@ -443,6 +515,12 @@ impl NativeResolver {
     /// gave none.
     pub fn set_visitor_source(&self, f: VisitorSource) {
         *self.visitor_source.lock() = Some(f);
+    }
+
+    /// Call `f` with what happened whenever a resolve ends in
+    /// [`NEEDS_UPDATE`] (D39: error reports, when the user turned them on).
+    pub fn on_needs_update(&self, f: NeedsUpdateHook) {
+        *self.on_needs_update.lock() = Some(f);
     }
 
     pub fn solver(&self) -> &Arc<QuickJsSolver> {
@@ -605,9 +683,12 @@ impl NativeResolver {
     async fn extract(&self, video_id: &str, id: &mut Identity, opts: &ResolveOptions, diag: &mut Diagnostics) -> Result<Ready, PlayFailure> {
         let mut plan = video::plan::Plan::new(id.is_authenticated(), opts.client.as_deref());
         let mut search = Search::default();
+        // Who refused and why, for an error report (D39).
+        let mut refusals: Vec<(String, Cause)> = Vec::new();
         while let Some(key) = plan.pop_next() {
             let t0 = Instant::now();
             let Some(c) = base::client(&key) else {
+                refusals.push((key.clone(), Cause::Refused(0)));
                 search.refused(Cause::Refused(0));
                 continue;
             };
@@ -622,6 +703,7 @@ impl NativeResolver {
                 Err(cause) => {
                     attempt.outcome = cause.label();
                     tracing::info!(video = video_id, client = %key, cause = %attempt.outcome, "a client gave no stream");
+                    refusals.push((key.clone(), cause.clone()));
                     search.refused(cause)
                 }
             };
@@ -643,6 +725,10 @@ impl NativeResolver {
                 }
                 if f.message == NEEDS_UPDATE {
                     *self.notice.lock() = Some(NEEDS_UPDATE_NOTICE.into());
+                    let hook = self.on_needs_update.lock().clone();
+                    if let (Some(hook), Some(n)) = (hook, needs_update(video_id, &refusals, diag)) {
+                        hook(n);
+                    }
                 }
                 Err(f)
             }
@@ -1044,6 +1130,26 @@ mod tests {
         assert_eq!(k(&[Cause::NoAudio], false), K::Unavailable);
         // A bare 403 is never a bot check (D4).
         assert_ne!(k(&[Cause::Refused(403), Cause::Refused(403)], true), K::Challenged);
+    }
+
+    #[test]
+    fn a_needs_update_report_names_the_cause_not_the_song() {
+        let vid = "4D7u5KF7SP8";
+        let mut diag = Diagnostics { signed_in: false, player: Some("9fcf08e8/tv".into()), ..Default::default() };
+        let attempt = |client: &str, outcome: String| Attempt { client: client.into(), outcome, status: Some("OK".into()), reason: Some(format!("{vid} is a song")), itag: None, formats: 0, skipped: Skipped { sabr: 3, ..Default::default() }, ms: 120, recorded: None };
+        diag.attempts = vec![attempt("tv_samsung", Cause::Sabr.label()), attempt("tv", format!("solver: no n function in {vid}"))];
+        let refusals = vec![("tv_samsung".to_string(), Cause::Sabr), ("tv".to_string(), Cause::Solver(format!("no n function in {vid}")))];
+        let n = needs_update(vid, &refusals, &diag).unwrap();
+        assert_eq!((n.cause, n.client.as_str(), n.player.as_deref()), ("sabr", "tv_samsung", Some("9fcf08e8/tv")));
+        assert_eq!(n.attempts.len(), 2);
+        let all = format!("{} {}", n.detail, n.attempts.join(" "));
+        assert!(!all.contains(vid) && !all.contains("is a song"), "{all}");
+        assert!(all.contains("skipped sabr 3"), "{all}");
+        // Every client needing a PO token is one too; a plain refusal isn't.
+        let po = needs_update(vid, &[("tv".into(), Cause::PoTokenRequired)], &diag).unwrap();
+        assert_eq!(po.cause, "po_token");
+        assert!(needs_update(vid, &[("tv".into(), Cause::PoTokenRequired), ("ios".into(), Cause::NoAudio)], &diag).is_none());
+        assert!(needs_update(vid, &[("tv".into(), Cause::Restricted(Restriction::Geo))], &diag).is_none());
     }
 
     fn ready(itag: u32, rank_lang: i32, acceptable: bool) -> Ready {

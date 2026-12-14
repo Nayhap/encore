@@ -160,6 +160,10 @@ const hist: { title: string; rows: T.HistoryRow[] }[] = [
 hist[0].rows = [M.tracks[3], M.tracks[14], M.tracks[0]].map((t) => row(t.id));
 let reportHistory = true;
 let normalise = true;
+// Error reports (D39): `?reports` starts with them on. The mock has no
+// Rust side: the UI's own DSN decides whether the row shows.
+let errorReports = new URLSearchParams(location.search).has("reports");
+let reportsAsked = errorReports;
 function played(t: T.Track) {
   // The local play log counts every play (D30); history skips a private session's (D36).
   mockStatsPlayed(t);
@@ -724,6 +728,7 @@ export const mockApi: Api = {
       version: "mock",
       reportHistory,
       normalise,
+      errorReports: { available: false, on: errorReports, asked: reportsAsked },
       notice: null,
       auth,
       player: snap(),
@@ -1109,6 +1114,10 @@ export const mockApi: Api = {
   },
   async setReportHistory(on) {
     reportHistory = on;
+  },
+  async setErrorReports(on) {
+    errorReports = on;
+    reportsAsked = true;
   },
   authState: async () => auth,
   browserProfiles: async () => [{ id: "edge:Default", browser: "Microsoft Edge", name: "Profile 1" }],

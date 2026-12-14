@@ -8,6 +8,7 @@ mod events;
 mod features;
 mod logging;
 mod media;
+mod reports;
 mod selftest;
 mod signin;
 mod updates;
@@ -86,6 +87,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             play_version,
             set_report_history,
             set_normalise,
+            set_error_reports,
             auth_state,
             browser_profiles,
             import_browser,
@@ -330,6 +332,8 @@ fn keepalive(app: tauri::AppHandle, core: Arc<Core>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before any thread starts, so every thread reports to it (D39).
+    let _reports = reports::init();
     let paths = core::Paths::new();
     logging::init(&paths.logs);
     #[cfg(target_os = "linux")]
