@@ -50,6 +50,7 @@ fn finish(report: Value, out: Option<&str>) -> ! {
         let _ = std::fs::write(p, &text);
     }
     tracing::info!(ok = report["ok"].as_bool().unwrap_or(false), "self-test finished");
+    crate::reports::flush();
     std::process::exit(if report["ok"].as_bool() == Some(true) { 0 } else { 1 })
 }
 

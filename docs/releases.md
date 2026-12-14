@@ -26,6 +26,10 @@ the app. Check before you publish.
 ## Before publishing
 
 - The build jobs and their self-tests are green on all three systems.
+- The run has no Sentry warnings ("debug files weren't uploaded", "source
+  maps weren't uploaded"). If it has, the release still works, but its
+  error reports have unreadable stacks: upload the files from the run's
+  logs again by hand, or accept it for this release (D39).
 - The draft has `latest.json`, the `.dmg`, `.app.tar.gz`, `-setup.exe`,
   `.msi`, `.deb`, `.rpm`, `.AppImage` and a `.sig` for each updater package.
   (The `release` job fails without the updater packages, and if a signature
@@ -68,6 +72,24 @@ on whether the one before has a `latest.json`:
 Either way, a staged copy on someone's computer is only dropped by a check
 that answers with an older or no newer version.
 
+## Secrets
+
+The release workflow uses these Actions secrets, each given only to the
+steps that need it:
+
+- `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: the
+  bundling step (see below).
+- `ENCORE_SENTRY_DSN`, `ENCORE_SENTRY_FRONTEND_DSN`: the build steps, which
+  build them into Encore (D39). Not secret in the strict sense (they can
+  only send events), but kept out of the repository.
+- `SENTRY_AUTH_TOKEN`: a Sentry organisation token for `nayhap`, for the
+  two upload steps (debug files to `encore-core`, source maps to
+  `encore-frontend`). It can upload and read release files, so treat it as
+  a secret; replace it in Sentry and here if it leaks.
+
+There is no `ENCORE_DISCORD_APP_ID` yet, so releases have no Discord
+presence (D31).
+
 ## The signing key
 
 Updater packages are signed with a minisign key made with
@@ -77,7 +99,7 @@ shipped trusts only that key.
 
 - The private key and its password are the Actions secrets
   `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`,
-  given to the release build step and nothing else, and an offline copy is
+  given to the release bundling step and nothing else, and an offline copy is
   kept by the maintainer (on the release Mac: `~/.tauri/encore-updater.key`,
   password in the login Keychain), backed up somewhere that isn't GitHub.
 - **Lost key:** no installed Encore can update again until users install a

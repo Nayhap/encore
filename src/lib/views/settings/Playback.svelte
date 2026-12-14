@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { call, type EngineStatus } from "$lib/backend";
-  import { account, autoplayCopy, openExternal, player, taste, ui } from "$lib/state.svelte";
+  import { account, autoplayCopy, openExternal, player, setErrorReports, taste, ui } from "$lib/state.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { settings } from "./shared.svelte";
   // The blocked songs and artists (D36), listed on request.
@@ -73,6 +73,18 @@
     </label>
     <input id="report-history" type="checkbox" role="switch" checked={ui.reportHistory} onchange={(e) => setReport(e.currentTarget.checked)} />
   </div>
+  {#if ui.errorReports.available}
+    <label class="row">
+      <div>
+        <b>Send error reports</b>
+        <p>
+          When something goes wrong, such as a song YouTube changed so Encore can't play it, Encore tells its developers: the error, the Encore version and your system, and for songs that won't play, which player script and clients failed and why.
+          Never your account or channel, cookies, what you play or search for, the songs' ids or addresses, or file paths with your name. Off unless you turn it on.
+        </p>
+      </div>
+      <input type="checkbox" role="switch" checked={ui.errorReports.on} onchange={(e) => void setErrorReports(e.currentTarget.checked)} />
+    </label>
+  {/if}
   <div class="row">
     <div>
       <b>Blocked songs and artists{taste.count ? ` · ${taste.count}` : ""}</b>

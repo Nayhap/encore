@@ -90,6 +90,11 @@ export const commands = {
 	 *  mastered (D5). Applies from the next song that loads.
 	 */
 	setNormalise: (on: boolean) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("set_normalise", { on })),
+	/**
+	 *  Send error reports, or stop (D39): from now on, without a restart. Also
+	 *  the answer to the one-time offer, which isn't made again.
+	 */
+	setErrorReports: (on: boolean) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("set_error_reports", { on })),
 	authState: () => typedError<AuthState_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_state")),
 	browserProfiles: () => typedError<BrowserProfile[], AppError_Serialize>(__TAURI_INVOKE("browser_profiles")),
 	importBrowser: (profileId: string) => typedError<AuthState_Serialize, AppError_Serialize>(__TAURI_INVOKE("import_browser", { profileId })),
@@ -590,6 +595,8 @@ export type Bootstrap_Deserialize = {
 	reportHistory: boolean,
 	/**  Settings → Playback → "Normalise volume" (D5). */
 	normalise: boolean,
+	/**  Settings → Playback → "Send error reports" (D39). */
+	errorReports: ErrorReports,
 	/**  Something from startup the user should know (shown once). */
 	notice?: string | null,
 	/**  Encore can reach YouTube (D23). */
@@ -609,6 +616,8 @@ export type Bootstrap_Serialize = {
 	reportHistory: boolean,
 	/**  Settings → Playback → "Normalise volume" (D5). */
 	normalise: boolean,
+	/**  Settings → Playback → "Send error reports" (D39). */
+	errorReports: ErrorReports,
 	/**  Something from startup the user should know (shown once). */
 	notice: string | null,
 	/**  Encore can reach YouTube (D23). */
@@ -1097,6 +1106,18 @@ export type ErrorCode = "network" | "authRequired" | "sessionExpired" | "notFoun
 "unavailable" | 
 /**  Superseded by a newer request or an account switch. */
 "stale" | "unsupported" | "outcomeUnknown" | "rejected" | "invalidArgument" | "keychain" | "internal";
+
+/**  Error reports (D39). */
+export type ErrorReports = {
+	/**
+	 *  This build can send them (it was built with a DSN); without, the
+	 *  setting is hidden and the offer never made.
+	 */
+	available: boolean,
+	on: boolean,
+	/**  The user answered the one-time offer (or changed the setting). */
+	asked: boolean,
+};
 
 export type Folder = Folder_Serialize | Folder_Deserialize;
 

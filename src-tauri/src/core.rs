@@ -23,6 +23,10 @@ use serde::{Deserialize, Serialize};
 pub const SETTINGS: &str = "settings";
 pub const REPORT_HISTORY: &str = "report_history";
 pub const NORMALISE: &str = "normalise_volume";
+/// Error reports (D39): on (off by default), and whether the user answered
+/// the one-time offer.
+pub const ERROR_REPORTS: &str = "error_reports";
+pub const ERROR_REPORTS_ASKED: &str = "error_reports_asked";
 /// In-app updates (D24): install automatically (default on), the version
 /// the user skipped, when GitHub last answered a check, and the version
 /// whose "What's new" was last shown.
@@ -189,8 +193,11 @@ impl Core {
         let it = InnerTube::new("en", "US");
         let ytm = Arc::new(YtMusic::new(it.clone()));
         let accounts = Accounts::new(ytm.clone(), encore_auth::store::session_store());
+        // Error reports start being sent from here, if the user turned them on (D39).
+        crate::reports::set_consent(store.get::<bool>(SETTINGS, ERROR_REPORTS).ok().flatten().unwrap_or(false));
         let rcfg = ResolverConfig { data_dir: paths.data.clone(), cache_dir: paths.cache.clone() };
         let resolver = NativeResolver::new(rcfg);
+        resolver.on_needs_update(crate::reports::needs_update_hook());
         // Signed out, the stream `/player` presents encore-ytm's visitor (D37).
         let visitor = it.clone();
         resolver.set_visitor_source(Arc::new(move || visitor.visitor_data()));
@@ -401,6 +408,8 @@ impl Core {
         };
         let resolver = tokio::time::timeout(Duration::from_secs(3), self.resolver.shut_down()).await.is_ok();
         tracing::info!(history, plays, downloads, resolver, ms = t0.elapsed().as_millis() as u64, "ready to exit");
+        // An error report still queued (D39); nothing while they're off.
+        tokio::task::spawn_blocking(crate::reports::flush).await.ok();
         *done = true;
     }
 

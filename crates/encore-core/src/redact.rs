@@ -73,6 +73,41 @@ pub fn redact(s: &str) -> String {
     out
 }
 
+/// What an error report may say (D39): [`redact`], then every URL without
+/// its query, a home folder (`/Users/<name>`, `/home/<name>`,
+/// `C:\Users\<name>`) as `~`, and any id-like token (11 or more letters,
+/// digits, `-` or `_` with a digit and a letter in it, or 11 in mixed case:
+/// a video, playlist, channel or browse id) as `<id>`, so a report never
+/// says whose computer it came from or what was playing.
+pub fn for_report(s: &str) -> String {
+    static P: OnceLock<[Regex; 2]> = OnceLock::new();
+    let [url, token] = P.get_or_init(|| {
+        [
+            Regex::new(r"(?i)\b((?:https?|wss?)://[^\s?#\x22'<>]+)[?#][^\s\x22'<>]*").expect("report regex"),
+            Regex::new(r"[A-Za-z0-9_\-]{11,}").expect("report regex"),
+        ]
+    });
+    let s = url.replace_all(s, "$1");
+    let s = without_home(&redact(&s));
+    token
+        .replace_all(&s, |c: &regex::Captures| {
+            let t = &c[0];
+            let has = |f: fn(&u8) -> bool| t.as_bytes().iter().any(f);
+            // A video id is 11 characters, and may have no digit in it.
+            let id = (has(u8::is_ascii_digit) && has(u8::is_ascii_alphabetic)) || (t.len() == 11 && has(u8::is_ascii_uppercase) && has(u8::is_ascii_lowercase));
+            if id { "<id>".to_string() } else { t.to_string() }
+        })
+        .into_owned()
+}
+
+/// A home folder (`/Users/<name>`, `/home/<name>`, `C:\Users\<name>`) as
+/// `~`, the rest of the path as it was (D39: a report's stack frames).
+pub fn without_home(s: &str) -> String {
+    static P: OnceLock<Regex> = OnceLock::new();
+    let home = P.get_or_init(|| Regex::new(r#"(?i)(?:/Users/|/home/|\b[A-Z]:(?:\\+|/)Users(?:\\+|/))[^/\\\s\x22'<>:]+"#).expect("report regex"));
+    home.replace_all(s, "~").into_owned()
+}
+
 /// Strip the query string of any URL (for logging hosts/paths only).
 pub fn url_for_log(u: &str) -> String {
     match u.split_once('?') {
@@ -167,6 +202,26 @@ mod tests {
     fn json_tokens_redacted() {
         let s = format!(r#"{{"poToken":"{CANARY}","visitorData":"{CANARY}","ok":1}}"#);
         assert!(!redact(&s).contains(CANARY));
+    }
+
+    #[test]
+    fn reports_keep_no_secret_person_or_song() {
+        let s = format!(
+            "Cookie: SAPISID={CANARY}; __Secure-3PSID={CANARY} SAPISIDHASH 1730000000_0123456789abcdef \
+             https://rr3---sn-abc.googlevideo.com/videoplayback?expire=1&sig={CANARY}&n={CANARY} \
+             https://music.youtube.com/watch?v=4D7u5KF7SP8&list=PLgVLQgm4lkANkwLnIYZiwf6o2jKIc5Th3 \
+             browse UCabcdefghijklmnopqrstu1 played 4D7u5KF7SP8 and dQwhyWfakeX \
+             /Users/someone/Library/Caches/x /home/someone/.cache/x C:\\Users\\someone\\AppData\\x C:\\\\Users\\\\someone\\\\x"
+        );
+        let r = for_report(&s);
+        for gone in [CANARY, "0123456789abcdef", "4D7u5KF7SP8", "dQwhyWfakeX", "PLgVLQgm4lk", "UCabcdefgh", "someone", "expire=", "googlevideo.com/videoplayback?"] {
+            assert!(!r.contains(gone), "{gone} in {r}");
+        }
+        assert!(r.contains("https://music.youtube.com/watch "), "{r}");
+        assert!(r.contains("~/Library/Caches/x") && r.contains("~/.cache/x") && r.contains("~\\AppData\\x"), "{r}");
+        // Plain words, versions and short player ids stay readable.
+        let plain = "solver: ejs couldn't read player 9fcf08e8/tv (encore 0.7.3, quickjs-ng 0.16.2), unavailable";
+        assert_eq!(for_report(plain), plain);
     }
 
     #[test]

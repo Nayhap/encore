@@ -162,6 +162,22 @@ Linux, or Windows Credential Manager (which holds the key to a sealed session
 file, since a session is larger than it allows). Encore has no servers and sends no
 analytics.
 
+### Error reports
+
+Encore can send error reports to its developers through
+[Sentry](https://sentry.io), so a song that stops playing because YouTube
+changed something gets fixed sooner. They are off unless you turn them on:
+Encore asks once, and **Settings → Playback → Send error reports** changes
+it at any time, straight away. A report holds the error or crash and where
+in Encore's code it happened, the Encore version, your system (macOS,
+Windows or Linux, its version, the processor and the computer's model), the
+last few lines of Encore's log, and for a song that won't play, which of
+YouTube's player scripts and clients failed and why. It never holds your
+account or channel, cookies or tokens, what you play or search for, a song's
+or playlist's id, web addresses' queries, your computer's name or file paths
+with your user name. Builds made without Encore's Sentry keys have no such
+setting and send nothing.
+
 ## Keyboard
 
 | Key | Action |

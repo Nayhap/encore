@@ -18,6 +18,7 @@
   import Palette from "./components/Palette.svelte";
   import PlaylistDialog from "./components/PlaylistDialog.svelte";
   import UpdateSheet from "./components/UpdateSheet.svelte";
+  import ReportsOffer from "./components/ReportsOffer.svelte";
   import Icon from "./components/Icon.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import Stage from "./components/Stage.svelte";
@@ -303,6 +304,7 @@
     Installing the update…
   </div>
 {/if}
+<ReportsOffer />
 <FeatureOverlays />
 <Overlays />
 {#if customChrome}<WindowControls />{/if}

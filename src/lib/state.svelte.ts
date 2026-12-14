@@ -2,6 +2,7 @@ import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { BackendError, call, isTauri, type AuthState, type CollectionCard, type Counterpart, type DownloadItem, type DownloadItemEvent, type DownloadsSnapshot, type DownloadsSummary, type KeptCollection, type LoopRange, type Lyrics, type MutationOutcome, type Phase, type PlayerSnapshot, type PositionAnchor, type Privacy, type PrivateSession, type QueueEntry, type QueueSource, type QueueSplice, type Repeat, type SleepTimer, type Track, type UpdateStatus } from "./backend";
 import { catalog } from "./catalog.svelte";
 import { sizeText } from "./data";
+import { setUiReports, uiReportsAvailable } from "./reports";
 import { collectionMenuItems, grouped, loadFeatures, subscribeFeatures, trackMenuItems, type MenuItem, type TrackBand } from "./features/hooks";
 
 // The player is a mirror of the Rust playback state (D6, D13). Its public
@@ -429,6 +430,10 @@ class UI {
   reportHistory = $state(true);
   /** Settings → Playback → "Normalise volume". */
   normalise = $state(true);
+  /** Settings → Playback → "Send error reports" (D39): whether this build
+   *  can send them (Rust's or the UI's DSN), on, and whether the one-time
+   *  offer was answered. */
+  errorReports = $state({ available: false, on: false, asked: true });
   /** Bumps when a play was reported, so History can refresh. */
   historyRev = $state(0);
   /** Encore can reach YouTube; Rust decides (D23). */
@@ -1119,6 +1124,21 @@ async function pickPlaylist(trackIds: string[]) {
   ]);
 }
 
+/** Send error reports or stop (D39), in Rust and in the UI, from now on.
+ *  Also answers the one-time offer. */
+export async function setErrorReports(on: boolean) {
+  const was = ui.errorReports;
+  ui.errorReports = { ...was, on, asked: true };
+  setUiReports(on);
+  try {
+    await call((a) => a.setErrorReports(on));
+  } catch (e) {
+    ui.errorReports = was;
+    setUiReports(was.on);
+    ui.say(`Could not change that: ${(e as BackendError).message}`);
+  }
+}
+
 /** Connect to the backend: subscribe first, then bootstrap (D13). */
 export async function connect() {
   await call((a) =>
@@ -1144,6 +1164,8 @@ export async function connect() {
   account.state = b.auth;
   ui.reportHistory = b.reportHistory;
   ui.normalise = b.normalise;
+  ui.errorReports = { ...b.errorReports, available: b.errorReports.available || uiReportsAvailable };
+  setUiReports(b.errorReports.on);
   ui.online = b.online;
   if (b.notice) ui.say(b.notice, "error");
   await downloads.refresh();

@@ -124,6 +124,13 @@ installs a newer Encore only when the user restarts from the UI or quits
 `Core::prepare_exit`: playback paused and saved, history settled, downloads
 and the resolver stopped (a running challenge solve is interrupted).
 
+## Error reports
+
+`src-tauri/src/reports.rs` and `src/lib/reports.ts` send errors, crashes
+and the resolver's "needs an update" causes to Sentry, only in builds given
+its keys and only while the user has them on (D39). Every string goes
+through `encore_core::redact::for_report` (or its UI twin) first.
+
 ## When YouTube changes things
 
 Requests and parsers fail loudly and specifically. A song that cannot be played is

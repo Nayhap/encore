@@ -36,12 +36,26 @@ pub struct Bootstrap {
     pub report_history: bool,
     /// Settings → Playback → "Normalise volume" (D5).
     pub normalise: bool,
+    /// Settings → Playback → "Send error reports" (D39).
+    pub error_reports: ErrorReports,
     /// Something from startup the user should know (shown once).
     pub notice: Option<String>,
     /// Encore can reach YouTube (D23).
     pub online: bool,
     /// In-app updates (D24).
     pub update: UpdateStatus,
+}
+
+/// Error reports (D39).
+#[derive(Serialize, Deserialize, Clone, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorReports {
+    /// This build can send them (it was built with a DSN); without, the
+    /// setting is hidden and the offer never made.
+    pub available: bool,
+    pub on: bool,
+    /// The user answered the one-time offer (or changed the setting).
+    pub asked: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, specta::Type)]
@@ -86,6 +100,11 @@ pub async fn bootstrap(app: AppHandle) -> Result<Bootstrap> {
         engine: core.resolver.engine_status(),
         report_history: core.player.reporting(),
         normalise: core.player.normalise(),
+        error_reports: ErrorReports {
+            available: crate::reports::available(),
+            on: crate::reports::consent(),
+            asked: core.store.get::<bool>(crate::core::SETTINGS, crate::core::ERROR_REPORTS_ASKED).ok().flatten().unwrap_or(false),
+        },
         notice: core.take_startup_notice(),
         online: core.connectivity.online(),
         update: app.state::<Arc<Updates>>().status(),
@@ -107,6 +126,18 @@ pub async fn set_report_history(core: S<'_>, on: bool) -> Result<()> {
 pub async fn set_normalise(core: S<'_>, on: bool) -> Result<()> {
     core.player.set_normalise(on);
     core.store.put(crate::core::SETTINGS, crate::core::NORMALISE, &on, None)?;
+    Ok(())
+}
+
+/// Send error reports, or stop (D39): from now on, without a restart. Also
+/// the answer to the one-time offer, which isn't made again.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_error_reports(core: S<'_>, on: bool) -> Result<()> {
+    core.store.put(crate::core::SETTINGS, crate::core::ERROR_REPORTS, &on, None)?;
+    core.store.put(crate::core::SETTINGS, crate::core::ERROR_REPORTS_ASKED, &true, None)?;
+    crate::reports::set_consent(on);
+    tracing::info!(on, "error reports");
     Ok(())
 }
 

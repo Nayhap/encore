@@ -110,6 +110,8 @@ export interface Api {
   playVersion(track: T.Track): Promise<void>;
   setReportHistory(on: boolean): Promise<void>;
   setNormalise(on: boolean): Promise<void>;
+  /** Error reports on or off (D39); also answers the one-time offer. */
+  setErrorReports(on: boolean): Promise<void>;
   authState(): Promise<T.AuthState>;
   browserProfiles(): Promise<T.BrowserProfile[]>;
   importBrowser(profileId: string): Promise<T.AuthState>;
