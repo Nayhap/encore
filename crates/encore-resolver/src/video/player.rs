@@ -1,8 +1,8 @@
 //! One `/player` call by one client.
 //!
 //! Upstream: yt-dlp `yt_dlp/extractor/youtube/_video.py` at the commit in
-//! `upstream.toml`: `_extract_player_response` (2914-2967),
-//! `_generate_player_context` (2692-2712), `_get_checkok_params`; and
+//! `upstream.toml`: `_extract_player_response` (2925-2978),
+//! `_generate_player_context` (2703-2723), `_get_checkok_params`; and
 //! `_base.py` `_call_api` (POST `https://<host>/youtubei/v1/player`,
 //! `prettyPrint=false`, no key) and `_extract_response` (which errors are
 //! final). No PO token is sent: Encore has none.
@@ -19,7 +19,7 @@ pub fn body(c: &InnertubeClient, video_id: &str, sts: Option<u32>, ytcfg: Option
     if let Some(sts) = sts {
         cpc["signatureTimestamp"] = json!(sts);
     }
-    // web_embedded may need these; "no harm in including" them (2945).
+    // web_embedded may need these; "no harm in including" them (2956).
     if c.is_embedded()
         && let Some(f) = ytcfg.and_then(base::ytcfg::encrypted_host_flags) {
             cpc["encryptedHostFlags"] = json!(f);

@@ -2,8 +2,8 @@
 //!
 //! Upstream: yt-dlp `yt_dlp/extractor/youtube/_video.py` at the commit in
 //! `upstream.toml`: `_is_agegated`, `_is_unplayable`, `_is_error_response`
-//! (2894-2913), `_invalid_player_response` (3022), and the "no formats"
-//! reasons (4045-4083: `playerErrorMessageRenderer`, the interstitial view
+//! (2905-2924), `_invalid_player_response` (3033), and the "no formats"
+//! reasons (4065-4103: `playerErrorMessageRenderer`, the interstitial view
 //! model, the geo subreason, "sign in", the captcha view model, the rate
 //! limit). yt-dlp turns these into one error text; Encore keeps them as
 //! kinds, so a bot check is never read as a sign-out or a removed song.
@@ -61,7 +61,7 @@ fn text(v: &Value) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
-/// `reason` and `subreason` as yt-dlp reads them (`_video.py:4052-4062`).
+/// `reason` and `subreason` as yt-dlp reads them (`_video.py:4072-4082`).
 pub fn reasons(pr: &Value) -> (String, Option<String>) {
     let ps = &pr["playabilityStatus"];
     let pemr = &ps["errorScreen"]["playerErrorMessageRenderer"];

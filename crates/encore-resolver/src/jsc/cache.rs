@@ -1,7 +1,7 @@
 //! Solved challenges, per player, and preprocessed players on disk (D37).
 //!
 //! Upstream: yt-dlp `_video.py` `_load_player_data_from_cache` /
-//! `_store_player_data_to_cache` (2208-2227): `n` answers per challenge,
+//! `_store_player_data_to_cache` (2214-2233): `n` answers per challenge,
 //! signature permutations (`sigfuncs`) per signature length, keyed by the
 //! player. Here the key also holds the player's content hash and the
 //! solver's and engine's versions, so a new ejs or QuickJS never reuses an

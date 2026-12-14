@@ -41,7 +41,8 @@ const VARIANTS: &[(&str, &str)] = &[
     ("es6_tce", "player_es6_tce.vflset/en_US/base.js"),
 ];
 
-/// tests.ts (every variant), then the cases yt-dlp adds (`main` or `tv`).
+/// tests.ts (every variant), then the cases yt-dlp adds (`main` or `tv`),
+/// then the player Encore moved to the `tv` variant for.
 #[rustfmt::skip]
 const CASES: &[Case] = &[
     Case { player: "74edf1a3", variants: &["main", "tcc", "tce", "es6", "tv", "tv_es6", "phone", "es6_tcc", "es6_tce"], n: &[("IlLiA21ny7gqA2m4p37", "9nRTxrbM1f0yHg"), ("eabGFpsUKuWHXGh6FR4", "izmYqDEY6kl7Sg"), ("eabGF/ps%UK=uWHXGh6FR4", "LACmqlhaBpiPlgE-a")], sig: &[("NJAJEij0EwRgIhAI0KExTgjfPk-MPM9MAdzyyPRt=BM8-XO5tm5hlMCSVpAiEAv7eP3CURqZNSPow8BXXAoazVoXgeMP7gH9BdylHCwgw=gwzz", "NJAJEij0EwRgIhAI0KExTgjfPk-MPM9MAdzyyPRt=BM8-XO5tm5hzMCSVpAiEAv7eP3CURqZNSPow8BXXAoazVoXgeMP7gH9BdylHCwgw=gwzl"), ("\x00\x01\x02%\x03\x04\x05\x06\x07\x08\x09\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19 !\"#$%&'()0123456789@ABCDEFGHI", "\x00\x01\x02%\x03\x04\x05\x06\x07\x08\x09\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19 !\"#$%&'()0123456789@ABIDEFGHC")] },
@@ -54,6 +55,10 @@ const CASES: &[Case] = &[
     Case { player: "9fcf08e8", variants: &["main"], n: &[("Dyc5ALyWiO0VqwCiT", "H2PLmmAmJsYjKA")], sig: &[] },
     Case { player: "21cd2156", variants: &["main"], n: &[("CiOxDbW1WEE8Ti4w", "ZcBE4klItiC4rQ")], sig: &[] },
     Case { player: "5e55da5a", variants: &["tv"], n: &[("FgTvzyq4jKv482R7", "l26nyYSotkzDxg")], sig: &[("\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghij", "Ffedcba`_^gj[ZYXWVUTSRQPONMLKJIHG,EDCBA@?>=<;:98\x136543210/.-]+*)('&%$#\"! \x1f\x1e\x1d\x1c\x1b\x1a\x19\x18\x17\x16\x15\x14\x0c\x12\x11\x10\x0f\x0e\x0d\x00\x0b\x0a\x09\x08\x07\x06\x05\x04\x03\x02\x017")] },
+    // b485e332 from ejs tests.ts at 6ff3d80 (after the pinned commit): ejs
+    // 0.8.0 can't read its main, tcc and tce variants ("not a function",
+    // fixed on ejs main, unreleased), so Encore uses `tv` (player_js.rs).
+    Case { player: "b485e332", variants: &["es6", "tv", "tv_es6", "phone", "es6_tcc", "es6_tce"], n: &[("rYKKd90cGmViBQaX", "3zbfWwYE4asG8")], sig: &[("\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghij", "\x01\x02\x03\x04\x05\x06\x07\x08\x1d\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c:\x1e\x1f !\"#$%&'\x00)*+,-./0123456789(;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghij")] },
 ];
 
 fn cache_dir() -> PathBuf {

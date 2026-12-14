@@ -1,10 +1,10 @@
 //! InnerTube requests as yt-dlp makes them (D37).
 //!
 //! Upstream: yt-dlp `yt_dlp/extractor/youtube/_base.py` at the commit in
-//! `upstream.toml`: `_extract_context` (753), `_make_sid_authorization`,
-//! `_get_sid_authorization_header` (762-822), `_has_auth_cookies` (828),
-//! `_generate_cookie_auth_headers` (960-978), `generate_api_headers`
-//! (980-999), `_initialize_consent` and `_initialize_pref` (675-692).
+//! `upstream.toml`: `_extract_context` (770), `_make_sid_authorization`,
+//! `_get_sid_authorization_header` (779-839), `_has_auth_cookies` (845),
+//! `_generate_cookie_auth_headers` (977-995), `generate_api_headers`
+//! (997-1016), `_initialize_consent` and `_initialize_pref` (692-709).
 //! The client table is [`clients`].
 
 pub mod clients;

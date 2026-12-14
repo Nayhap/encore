@@ -1,9 +1,9 @@
 //! Which clients to ask, in which order (D37).
 //!
 //! Upstream: yt-dlp `yt_dlp/extractor/youtube/_video.py` at the commit in
-//! `upstream.toml`: `_DEFAULT_CLIENTS` and friends (143-147),
-//! `_get_requested_clients` (2969-3017) and the fallbacks of
-//! `_extract_player_responses` (3047-3174: `append_client`, made for kids,
+//! `upstream.toml`: `_DEFAULT_CLIENTS` and friends (144-148),
+//! `_get_requested_clients` (2980-3028) and the fallbacks of
+//! `_extract_player_responses` (3058-3187: `append_client`, made for kids,
 //! age gate, age verification).
 //!
 //! Intentional divergences (docs/upstream.md lists them all):
@@ -11,8 +11,8 @@
 //!   no D5-preferred AAC (yt-dlp asks every client and merges).
 //! * `web` is never asked (it is SABR-only now, and needs a GVS PO token),
 //!   nor `web_music` signed in (a PO token without Premium, and Encore
-//!   doesn't detect Premium); `web_creator` is planned as upstream but
-//!   skipped by the PO token policy.
+//!   doesn't detect Premium); `web_creator` and `web_embedded` are planned
+//!   as upstream but skipped by their PO token policies.
 //! * `web_embedded` and `tv` close both lists, as later fallbacks.
 //! * The made-for-kids fallback doesn't look for "made for kids" in a
 //!   watch page (Encore fetches none): any visionOS refusal moves on.
@@ -23,7 +23,7 @@ use std::collections::{HashSet, VecDeque};
 pub const ANONYMOUS: &[&str] = &["tv_samsung", "visionos", "web_embedded", "tv"];
 /// `_DEFAULT_AUTHED_CLIENTS` without `web`, then Encore's fallback. Every
 /// one supports cookies, so `_get_requested_clients` drops none.
-pub const AUTHENTICATED: &[&str] = &["web_embedded", "tv_samsung", "tv"];
+pub const AUTHENTICATED: &[&str] = &["tv_samsung", "web_embedded", "tv"];
 
 pub struct Plan {
     queue: VecDeque<String>,
@@ -51,8 +51,9 @@ impl Plan {
     }
 
     /// `append_client`: the first of `names` not asked yet runs next
-    /// (upstream pushes it on top of its stack). One still waiting in
-    /// Encore's longer list moves up instead.
+    /// (upstream pushes it on top of its stack, so of two appends the
+    /// later runs first). One still waiting in Encore's longer list moves
+    /// up instead.
     fn append(&mut self, names: &[&str]) {
         for n in names {
             if let Some(i) = self.queue.iter().position(|q| q == n) {
@@ -70,9 +71,13 @@ impl Plan {
 
     /// What upstream schedules after a client's answer.
     pub fn after(&mut self, client: &str, agegated: bool, unplayable: bool) {
-        // Made for kids on visionOS: embedded web may play it.
+        // Made for kids on visionOS: embedded web may play it, and signed
+        // out the iOS producer app (asked first).
         if matches!(client, "android_vr" | "visionos") && unplayable {
             self.append(&["web_embedded"]);
+            if !self.authenticated {
+                self.append(&["ios_producer"]);
+            }
         }
         // `web_embedded.<base>` can work around the age gate.
         if agegated && client != "web_embedded" {
@@ -98,7 +103,7 @@ mod tests {
     #[test]
     fn default_orders() {
         assert_eq!(drain(&mut Plan::new(false, None)), ["tv_samsung", "visionos", "web_embedded", "tv"]);
-        assert_eq!(drain(&mut Plan::new(true, None)), ["web_embedded", "tv_samsung", "tv"]);
+        assert_eq!(drain(&mut Plan::new(true, None)), ["tv_samsung", "web_embedded", "tv"]);
         assert_eq!(drain(&mut Plan::new(true, Some("tv"))), ["tv"]);
         for c in ANONYMOUS.iter().chain(AUTHENTICATED) {
             assert!(crate::base::client(c).is_some(), "{c}");
@@ -114,15 +119,29 @@ mod tests {
         assert_eq!(drain(&mut p), ["web_embedded", "visionos", "tv"]);
 
         let mut p = Plan::new(true, None);
-        assert_eq!(p.pop_next().as_deref(), Some("web_embedded"));
-        p.after("web_embedded", true, false);
-        assert_eq!(p.pop_next().as_deref(), Some("web_creator"));
+        assert_eq!(p.pop_next().as_deref(), Some("tv_samsung"));
         p.after("tv_samsung", true, false);
-        assert_eq!(drain(&mut p), ["tv_samsung", "tv"]);
+        assert_eq!(p.pop_next().as_deref(), Some("web_creator"));
+        p.after("web_creator", true, false);
+        assert_eq!(drain(&mut p), ["web_embedded", "tv"]);
 
         let mut p = Plan::new(true, Some("tv"));
         p.pop_next();
         p.after("tv", true, true);
+        assert!(p.pop_next().is_none(), "an explicit client stays alone");
+    }
+
+    #[test]
+    fn a_refusal_on_visionos_asks_the_ios_producer_signed_out() {
+        let mut p = Plan::new(false, None);
+        assert_eq!(p.pop_next().as_deref(), Some("tv_samsung"));
+        assert_eq!(p.pop_next().as_deref(), Some("visionos"));
+        p.after("visionos", false, true);
+        assert_eq!(drain(&mut p), ["ios_producer", "web_embedded", "tv"]);
+
+        let mut p = Plan::new(true, Some("visionos"));
+        p.pop_next();
+        p.after("visionos", false, true);
         assert!(p.pop_next().is_none(), "an explicit client stays alone");
     }
 }
