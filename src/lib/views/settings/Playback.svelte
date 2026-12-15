@@ -77,10 +77,7 @@
     <label class="row">
       <div>
         <b>Send error reports</b>
-        <p>
-          When something goes wrong, such as a song YouTube changed so Encore can't play it, Encore tells its developers: the error, the Encore version and your system, and for songs that won't play, which player script and clients failed and why.
-          Never your account or channel, cookies, what you play or search for, the songs' ids or addresses, or file paths with your name. Off unless you turn it on.
-        </p>
+        <p>Helps fix errors faster. Never includes your account or what you listen to.</p>
       </div>
       <input type="checkbox" role="switch" checked={ui.errorReports.on} onchange={(e) => void setErrorReports(e.currentTarget.checked)} />
     </label>

@@ -17,10 +17,7 @@
 {#if due && ui.errorReports.available && !ui.errorReports.asked}
   <div class="offer" role="dialog" aria-labelledby="offer-title" aria-describedby="offer-text">
     <b id="offer-title">Send error reports?</b>
-    <p id="offer-text">
-      When a song won't play because YouTube changed something, a report helps fix Encore sooner. It holds the error, the Encore version and your system, never your account, what you play or search for.
-      You can change this in Settings → Playback.
-    </p>
+    <p id="offer-text">Helps fix errors faster. Never includes your account or what you listen to. You can change this in Settings.</p>
     <div class="btns">
       <button class="pill" onclick={() => void setErrorReports(false)}>Not now</button>
       <button class="pill primary" onclick={() => void setErrorReports(true).then(() => ui.say("Error reports are on"))}>Send reports</button>
