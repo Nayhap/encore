@@ -78,7 +78,13 @@ pub fn flush() {
 /// The consent gate and the scrubber: nothing is kept or sent while the
 /// setting is off.
 fn gated(o: sentry::ClientOptions) -> sentry::ClientOptions {
-    o.before_send(|e| if consent() { Some(scrub_event(e)) } else { None }).before_breadcrumb(|b| if consent() { Some(scrub_breadcrumb(b)) } else { None })
+    o.before_send(|e| if consent() && !is_library_log(&e) { Some(scrub_event(e)) } else { None }).before_breadcrumb(|b| if consent() { Some(scrub_breadcrumb(b)) } else { None })
+}
+
+/// A line a library wrote through `log` (Symphonia calls a song it couldn't
+/// read an error). Encore reports its own errors, with their cause.
+fn is_library_log(e: &Event) -> bool {
+    e.logger.as_deref() == Some("log")
 }
 
 /// The `tracing` side: errors become events, `info` and `warn` lines
@@ -289,6 +295,14 @@ mod tests {
         assert_eq!(e.message.as_deref(), Some("on"));
         let crumbs: Vec<_> = e.breadcrumbs.values.iter().filter_map(|b| b.message.clone()).collect();
         assert_eq!(crumbs, vec!["after <id>".to_string()], "nothing from before consent, and no song");
+    }
+
+    #[test]
+    fn a_librarys_own_log_lines_are_not_reports() {
+        let line = Event { logger: Some("log".into()), message: Some("probe reached EOF at 0 bytes".into()), ..Default::default() };
+        assert!(is_library_log(&line));
+        let ours = Event { logger: Some("encore_player".into()), ..Default::default() };
+        assert!(!is_library_log(&ours));
     }
 
     #[test]

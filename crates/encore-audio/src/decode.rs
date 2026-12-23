@@ -17,7 +17,7 @@
 //! Song time 0 is the first frame after the delay.
 
 use std::fs::File;
-use std::io::SeekFrom;
+use std::io::{Read, Seek, SeekFrom};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::sync::{Arc, OnceLock};
@@ -226,6 +226,37 @@ impl Opened {
     }
 }
 
+/// A source that remembers the first read that failed.
+struct Watched {
+    src: Box<dyn MediaSource>,
+    failed: Arc<Mutex<Option<String>>>,
+}
+
+impl Read for Watched {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.src.read(buf).inspect_err(|e| {
+            if e.kind() != std::io::ErrorKind::Interrupted {
+                self.failed.lock().get_or_insert_with(|| e.to_string());
+            }
+        })
+    }
+}
+
+impl Seek for Watched {
+    fn seek(&mut self, to: SeekFrom) -> std::io::Result<u64> {
+        self.src.seek(to)
+    }
+}
+
+impl MediaSource for Watched {
+    fn is_seekable(&self) -> bool {
+        self.src.is_seekable()
+    }
+    fn byte_len(&self) -> Option<u64> {
+        self.src.byte_len()
+    }
+}
+
 fn open(spec: &SourceSpec, cache: Option<&AudioCache>) -> Result<Opened, String> {
     let mut from_cache = false;
     let src: Box<dyn MediaSource> = match spec {
@@ -240,10 +271,17 @@ fn open(spec: &SourceSpec, cache: Option<&AudioCache>) -> Result<Opened, String>
     };
     let mut src = src;
     let edit = mp4_trim(&mut *src);
+    // The probe takes a read that failed for the end of the file, and calls
+    // the song unsupported. Keep what the read said.
+    let failed = Arc::new(Mutex::new(None));
+    let src = Box::new(Watched { src, failed: failed.clone() });
     let mss = MediaSourceStream::new(src, Default::default());
     let format = symphonia::default::get_probe()
         .probe(&Hint::new(), mss, FormatOptions::default(), MetadataOptions::default())
-        .map_err(|e| format!("unsupported or damaged audio: {e}"))?;
+        .map_err(|e| match failed.lock().take() {
+            Some(why) => format!("could not read the audio: {why}"),
+            None => format!("unsupported or damaged audio: {e}"),
+        })?;
     let track = format.default_track(TrackType::Audio).ok_or("no audio track")?.clone();
     let params = track.codec_params.as_ref().and_then(|p| p.audio()).ok_or("no audio codec parameters")?.clone();
     let rate = params.sample_rate.ok_or("unknown sample rate")?;
@@ -820,6 +858,22 @@ mod tests {
         let l: Vec<f32> = x.iter().step_by(2).copied().collect();
         let n = l.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
         n as f32 / (l.len() as f32 / rate as f32)
+    }
+
+    #[test]
+    fn a_failed_read_is_not_called_damaged_audio() {
+        // Nothing listens here, so the first read of the song fails.
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let spec = SourceSpec::Http(crate::source::HttpSpec {
+            url: format!("http://127.0.0.1:{port}/audio"),
+            headers: vec![],
+            content_length: Some(4096),
+            cache_key: "unreachable".into(),
+            range_safe: true,
+            refresher: None,
+        });
+        let e = probe_info(&spec).unwrap_err();
+        assert_eq!(e, "could not read the audio: could not connect to the media server");
     }
 
     /// A test worker's ring, timeline, counter and channels.

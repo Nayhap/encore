@@ -412,7 +412,10 @@ impl PlayFailure {
             || m.contains("drm")
         {
             PlayFailureKind::Unavailable
-        } else if m.contains("timed out") || m.contains("timeout") || m.contains("connection") || m.contains("network") || m.contains("resolve host") || m.contains("temporary failure") {
+        } else if m.contains("timed out") || m.contains("timeout") || m.contains("connection") || m.contains("network") || m.contains("resolve host") || m.contains("temporary failure")
+            // The audio's own download (`encore-audio`).
+            || m.contains("could not connect") || m.contains("download stalled") || m.contains("download interrupted") || m.contains("download ended early") || m.contains("short range")
+        {
             PlayFailureKind::Network
         } else {
             PlayFailureKind::Unknown
@@ -445,6 +448,9 @@ mod tests {
         assert_eq!(PlayFailure::classify("Sign in to view this video. Login required", true).kind, PlayFailureKind::SessionExpired);
         assert_eq!(PlayFailure::classify("Connection timed out", false).kind, PlayFailureKind::Network);
         assert_eq!(PlayFailure::classify("something odd", false).kind, PlayFailureKind::Unknown);
+        for why in ["could not connect to the media server", "media download stalled", "download interrupted: connection reset", "download ended early", "media server sent a short range"] {
+            assert_eq!(PlayFailure::classify(&format!("could not read the audio: {why}"), false).kind, PlayFailureKind::Network, "{why}");
+        }
     }
 
     #[test]

@@ -1761,6 +1761,12 @@ impl Player {
                     if retried {
                         self.play_current(pos);
                     } else {
+                        // A lost connection is nobody's bug; the rest is (D39).
+                        if f.kind == PlayFailureKind::Network {
+                            tracing::warn!(%error, "could not play the audio");
+                        } else {
+                            tracing::error!(%error, "could not play the audio");
+                        }
                         self.fail_current(f).await;
                     }
                 }
