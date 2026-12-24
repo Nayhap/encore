@@ -37,6 +37,11 @@
   });
 
   const importNow = () => run("import", async () => (account.state = await call((a) => a.importBrowser(profile))));
+  const askAccess = async () => {
+    const asked = await run("access", () => call((a) => a.askBrowserAccess()).then(() => true));
+    if (asked) await importNow();
+  };
+  const fullDisk = () => run("access", () => call((a) => a.openFullDiskAccess()));
   const signIn = () => run("signin", () => call((a) => a.beginSignin()));
   async function choose() {
     if (!pickKey) return;
@@ -148,4 +153,12 @@
     </div>
   {/if}
   {#if settings.err}<p class="note error" role="alert">{settings.err}</p>{/if}
+  {#if settings.action === "macAccess" && st.state !== "signedIn"}
+    <div class="btns access">
+      {#if !profile.startsWith("safari:")}
+        <button class="pill primary" disabled={!!busy} onclick={askAccess}>Allow access</button>
+      {/if}
+      <button class="pill" disabled={!!busy} onclick={fullDisk}>Open Full Disk Access</button>
+    </div>
+  {/if}
 </section>

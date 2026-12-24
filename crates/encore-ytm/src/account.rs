@@ -141,6 +141,8 @@ impl Accounts {
             // Nothing to retry: the in-app sign-in is the way in.
             ImportError::AppBound(_) | ImportError::DpapiFailed(_) => AppError::new(ErrorCode::Rejected, e.to_string()).with_action("signIn"),
             ImportError::NoLogin => AppError::new(ErrorCode::AuthRequired, e.to_string()),
+            // The UI offers to ask macOS again.
+            ImportError::NeedsFullDiskAccess => AppError::new(ErrorCode::Rejected, e.to_string()).with_action("macAccess"),
             other => AppError::new(ErrorCode::Rejected, other.to_string()),
         })?;
         self.adopt(Session::new(jar, profile_id)).await

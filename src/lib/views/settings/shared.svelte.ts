@@ -4,14 +4,18 @@
 class SettingsRun {
   busy = $state<string | null>(null);
   err = $state<string | null>(null);
+  /** The error's action hint (`AppError.action`), for a button beside it. */
+  action = $state<string | null>(null);
 
   async run<T>(what: string, f: () => Promise<T>) {
     this.busy = what;
     this.err = null;
+    this.action = null;
     try {
       return await f();
     } catch (e: any) {
       this.err = e?.message ?? String(e);
+      this.action = e?.action ?? null;
       return null;
     } finally {
       this.busy = null;

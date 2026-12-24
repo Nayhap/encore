@@ -1,6 +1,6 @@
 [package]
 name = "encore"
-version = "0.7.6"
+version = "0.7.7"
 description = "Encore, a YouTube Music desktop client"
 authors = ["Encore"]
 edition = "2024"

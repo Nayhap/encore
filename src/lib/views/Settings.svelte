@@ -206,6 +206,7 @@
   .settings :global(.chan small) {
     color: var(--mute);
   }
+  .settings :global(.btns.access),
   .settings :global(.picker .btns) {
     justify-content: flex-start;
   }

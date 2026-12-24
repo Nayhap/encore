@@ -97,6 +97,16 @@ export const commands = {
 	setErrorReports: (on: boolean) => typedError<null, AppError_Serialize>(__TAURI_INVOKE("set_error_reports", { on })),
 	authState: () => typedError<AuthState_Serialize, AppError_Serialize>(__TAURI_INVOKE("auth_state")),
 	browserProfiles: () => typedError<BrowserProfile[], AppError_Serialize>(__TAURI_INVOKE("browser_profiles")),
+	/**
+	 *  macOS remembers a "no" to reading another app's data and doesn't ask
+	 *  again. Forget Encore's own answer, so the next read asks.
+	 */
+	askBrowserAccess: () => typedError<null, AppError_Serialize>(__TAURI_INVOKE("ask_browser_access")),
+	/**
+	 *  System Settings, on the Full Disk Access list (Safari's cookies need it:
+	 *  no app can ask for it in a prompt).
+	 */
+	openFullDiskAccess: () => typedError<null, AppError_Serialize>(__TAURI_INVOKE("open_full_disk_access")),
 	importBrowser: (profileId: string) => typedError<AuthState_Serialize, AppError_Serialize>(__TAURI_INVOKE("import_browser", { profileId })),
 	selectChannel: (key: string) => typedError<AuthState_Serialize, AppError_Serialize>(__TAURI_INVOKE("select_channel", { key })),
 	reloadChannels: () => typedError<AccountChannel_Serialize[], AppError_Serialize>(__TAURI_INVOKE("reload_channels")),

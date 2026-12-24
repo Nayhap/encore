@@ -44,7 +44,7 @@ pub enum ImportError {
     KeyUnavailable(String),
     #[error("Windows would not unlock {0}'s cookie key. {USE_SIGNIN}")]
     DpapiFailed(String),
-    #[error("macOS did not let Encore read that browser's data. Allow Encore under System Settings → Privacy & Security → Full Disk Access (or “App Data”), then try again.")]
+    #[error("macOS did not let Encore read that browser's data.")]
     NeedsFullDiskAccess,
     #[error("{0} is running and keeps its cookies locked. Quit it completely (including background apps in the system tray) and try again, or use “Sign in”.")]
     BrowserRunning(String),

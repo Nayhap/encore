@@ -115,6 +115,9 @@ export interface Api {
   authState(): Promise<T.AuthState>;
   browserProfiles(): Promise<T.BrowserProfile[]>;
   importBrowser(profileId: string): Promise<T.AuthState>;
+  /** macOS: forget a refused "App Data" answer, so reading asks again. */
+  askBrowserAccess(): Promise<void>;
+  openFullDiskAccess(): Promise<void>;
   selectChannel(key: string): Promise<T.AuthState>;
   reloadChannels(): Promise<T.AccountChannel[]>;
   signOut(): Promise<void>;
