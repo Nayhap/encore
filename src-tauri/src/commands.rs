@@ -828,6 +828,39 @@ pub async fn browser_profiles() -> Result<Vec<BrowserProfile>> {
     Ok(tokio::task::spawn_blocking(encore_auth::import::list_profiles).await.unwrap_or_default())
 }
 
+/// Run a system tool off the async runtime; whether it succeeded.
+async fn run(program: &'static str, args: Vec<String>) -> bool {
+    tokio::task::spawn_blocking(move || std::process::Command::new(program).args(args).status().is_ok_and(|s| s.success())).await.unwrap_or(false)
+}
+
+/// macOS remembers a "no" to reading another app's data and doesn't ask
+/// again. Forget Encore's own answer, so the next read asks.
+#[tauri::command]
+#[specta::specta]
+pub async fn ask_browser_access(app: AppHandle) -> Result<()> {
+    if cfg!(target_os = "macos") {
+        let id = app.config().identifier.clone();
+        if !run("/usr/bin/tccutil", vec!["reset".into(), "SystemPolicyAppData".into(), id]).await {
+            return Err(AppError::internal("macOS wouldn't ask again. Allow Encore under Full Disk Access instead."));
+        }
+    }
+    Ok(())
+}
+
+/// System Settings, on the Full Disk Access list (Safari's cookies need it:
+/// no app can ask for it in a prompt).
+#[tauri::command]
+#[specta::specta]
+pub async fn open_full_disk_access() -> Result<()> {
+    if cfg!(target_os = "macos") {
+        let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+        if !run("/usr/bin/open", vec![pane.into()]).await {
+            return Err(AppError::internal("Couldn't open System Settings. Open Privacy & Security → Full Disk Access."));
+        }
+    }
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn import_browser(app: AppHandle, core: S<'_>, profile_id: String) -> Result<AuthState> {

@@ -90,6 +90,19 @@ steps that need it:
 There is no `ENCORE_DISCORD_APP_ID` yet, so releases have no Discord
 presence (D31).
 
+## The macOS signing certificate
+
+The Mac app is signed with a self-signed certificate, "Encore Signing"
+(SHA-1 `89304A6BADCF314AC2C8BE11DDEA1C45B1AC94C7`, valid to 2046). It isn't
+an Apple Developer ID, so Gatekeeper still warns on first launch. What it
+does is give every release the same identity, so the permissions macOS
+granted Encore (reading a browser's data, Full Disk Access) survive updates;
+an ad-hoc build is known only by its own hash. `release.yml` imports it from
+`MACOS_CERTIFICATE` (the `.p12`, base64) and `MACOS_CERTIFICATE_PASSWORD`
+and fails if the app doesn't carry it. Keep a copy of the `.p12` and its
+password outside GitHub. A new certificate is a new identity: users allow
+access once more, and the hash in `release.yml` and here changes.
+
 ## The signing key
 
 Updater packages are signed with a minisign key made with

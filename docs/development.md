@@ -59,7 +59,8 @@ bun run dev                          # the UI alone in a browser, on mock data
 you can work on the design without a YouTube session. Add `?signedin` to the
 URL to start with a signed-in mock library, `?empty` to start with nothing
 queued (a fresh install), and `?os=windows` or `?os=linux` to
-see the window buttons and key labels of the other systems.
+see the window buttons and key labels of the other systems, and `?noaccess`
+to have macOS refuse the first browser import.
 
 Add `?needsupdate` to see the notice Settings → Playback shows when YouTube
 changed something only a newer Encore can follow (D37).

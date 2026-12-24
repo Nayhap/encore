@@ -141,6 +141,30 @@ jobs:
           objcopy --only-keep-debug encore encore.debug
           objcopy --strip-all --add-gnu-debuglink=encore.debug encore
           readelf -n encore | grep 'Build ID'
+      # One certificate for every release (self-signed, no Apple account):
+      # macOS knows an ad-hoc build only by its hash, so each update lost
+      # the access the user had allowed. The import is verified below.
+      - name: Import the signing certificate (macOS)
+        if: runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$MACOS_CERTIFICATE" ]; then
+            echo "::warning title=Signing::No MACOS_CERTIFICATE secret; the app is signed ad-hoc."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          printf '%s' "$MACOS_CERTIFICATE" | base64 -d > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/signing.p12"
+          echo "APPLE_SIGNING_IDENTITY=Encore Signing" >> "$GITHUB_ENV"
       # Updater packages and their signatures are made for releases only
       # (tauri.conf.json has them off, so other builds need no key). The
       # key reaches this step and no other.
@@ -185,6 +209,10 @@ jobs:
           hdiutil attach -nobrowse -readonly "$dmg" -mountpoint /tmp/encore-dmg
           lipo -archs /tmp/encore-dmg/Encore.app/Contents/MacOS/encore
           codesign --verify --deep --strict /tmp/encore-dmg/Encore.app
+          # The identity macOS remembers permissions by (docs/releases.md).
+          if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+            codesign --verify -R='identifier "app.encore.desktop" and certificate leaf = H"89304a6badcf314ac2c8be11ddea1c45b1ac94c7"' /tmp/encore-dmg/Encore.app
+          fi
           scripts/self-test-bundle.sh app /tmp/encore-dmg/Encore.app
           hdiutil detach /tmp/encore-dmg
       - name: Self-test the installer (Windows)

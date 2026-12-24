@@ -1,7 +1,7 @@
 // Mock backend for `bun run dev` in a plain browser: the invented catalogue
 // from mockdata.ts and a simulated player clock, behind the same API as Tauri.
 import * as M from "./mockdata";
-import type { Api, Handlers } from "./index";
+import { BackendError, type Api, type Handlers } from "./index";
 import type * as T from "./types";
 import { mockFeatures } from "./mock/index";
 import { mockPlayer } from "./mock/playback";
@@ -709,6 +709,7 @@ const channels: T.AccountChannel[] = [
   { key: "0:123", name: "Mock Brand Channel", handle: "@mockbrand", pageId: "123", authUser: 0, isBrand: true, photo: null },
 ];
 // `?signedin` starts the mock signed in, for screenshots of the full layout.
+let askedAccess = false;
 let auth: T.AuthState = new URLSearchParams(location.search).has("signedin")
   ? { state: "signedIn", channel: channels[0], channels, source: "edge:Default", premium: null }
   : { state: "anonymous" };
@@ -1121,7 +1122,16 @@ export const mockApi: Api = {
   },
   authState: async () => auth,
   browserProfiles: async () => [{ id: "edge:Default", browser: "Microsoft Edge", name: "Profile 1" }],
+  async askBrowserAccess() {
+    askedAccess = true;
+  },
+  async openFullDiskAccess() {},
   async importBrowser() {
+    // `?noaccess`: macOS refuses the first read of the browser's data.
+    if (new URLSearchParams(location.search).has("noaccess") && !askedAccess) {
+      await delay(null, 200);
+      throw new BackendError({ code: "rejected", message: "macOS did not let Encore read that browser's data.", action: "macAccess" });
+    }
     auth = { state: "choosingChannel", channels, source: "edge:Default" };
     h?.auth(auth);
     return delay(auth, 400);

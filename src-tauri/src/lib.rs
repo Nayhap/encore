@@ -90,6 +90,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             set_error_reports,
             auth_state,
             browser_profiles,
+            ask_browser_access,
+            open_full_disk_access,
             import_browser,
             select_channel,
             reload_channels,

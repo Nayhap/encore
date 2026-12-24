@@ -92,7 +92,9 @@ Download the latest build from
   to Applications. Builds are not code-signed yet, so the first time you open
   Encore, macOS says “Encore” Not Opened: choose **Done**, then go to
   **System Settings → Privacy & Security** and choose **Open Anyway**. Once you sign in, macOS asks for access to your saved
-  session in the Keychain; choose **Always Allow**.
+  session in the Keychain; choose **Always Allow**. To import a session from a
+  browser, macOS may also ask to let Encore read its data; if you refused,
+  **Allow access** beside the message asks again.
 - **Windows 10 and 11**: the `-setup.exe` installer, which installs for your
   user and needs no admin rights. The `.msi` installs for all users and
   needs an administrator. Builds are not code-signed
