@@ -114,6 +114,9 @@ jobs:
           # Per runner image: C objects built against a newer glibc don't
           # link on an older one.
           key: ${{ matrix.os }}
+          # A tag's cache can't be restored by any other tag, so saving one
+          # only pushes CI's caches out.
+          save-if: false
       - uses: oven-sh/setup-bun@v2
       - name: System packages (Linux)
         if: runner.os == 'Linux'
