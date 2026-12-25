@@ -39,8 +39,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           # Per runner image: C objects built against a newer glibc don't
-          # link on an older one.
-          key: ${{ matrix.os }}
+          # link on an older one. "nolto": see the Bundle step.
+          key: ${{ matrix.os }}-nolto
       - uses: oven-sh/setup-bun@v2
       - name: System packages (Linux)
         if: runner.os == 'Linux'
@@ -53,26 +53,12 @@ jobs:
       - run: bun install --frozen-lockfile
       # The app crate embeds the built UI, so build it before compiling tests.
       - run: bun run build
-      # The solver corpus (D37): YouTube's player scripts named in
-      # crates/encore-resolver/tests/ejs_players.rs, fetched once and kept
-      # between runs, never committed. Restored and saved as two steps so a
-      # failed job still keeps what it fetched (actions/cache saves only on
-      # success, which is why the first runs never had a cache). Players a
-      # runner can't fetch are skipped with a message; a wrong answer fails.
-      - uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/ejs-players
-          key: ejs-players-${{ hashFiles('crates/encore-resolver/tests/ejs_players.rs') }}
-      - run: cargo test --workspace
-        env:
-          ENCORE_EJS_PLAYERS: ${{ runner.temp }}/ejs-players
-      - uses: actions/cache/save@v4
-        if: always()
-        with:
-          path: ${{ runner.temp }}/ejs-players
-          key: ejs-players-${{ hashFiles('crates/encore-resolver/tests/ejs_players.rs') }}
+      # All tests but the solver corpus, which takes about five minutes and
+      # runs in solver-corpus.yml when the resolver or a dependency changes.
+      - run: cargo test --workspace -- --skip every_fixture_player_solves
       - run: git diff --exit-code src/lib/backend/bindings.ts
       - run: bun run check
+      - run: bun test src/lib
       # The release job's update manifest (D24). Bundles here have no
       # updater packages: tauri.conf.json leaves them to the release build.
       # Signed with a throwaway key made here, never the release secrets:
@@ -90,7 +76,12 @@ jobs:
             echo "KEY"
             echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$pw"
           } >> "$GITHUB_ENV"
+      # No link-time optimisation here, which makes this step much faster.
+      # release.yml keeps it, so these binaries differ from the shipped ones.
       - name: Bundle
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: bun run tauri build --bundles ${{ matrix.bundles }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
       - name: Updater packages
         shell: bash

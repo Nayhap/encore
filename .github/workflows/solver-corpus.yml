@@ -1,9 +1,15 @@
-# The whole solver corpus, strict: every fixture player must be fetched
-# and solve (D37). Weekly and on request, apart from pull requests, so a
-# runner YouTube won't answer never blocks a merge but a gap is noticed.
+# The whole solver corpus (D37). On pull requests that change the resolver
+# or a dependency: a wrong answer fails, a player YouTube won't give the
+# runner is skipped. Weekly and on request: strict, every fixture player
+# must be fetched and solve, so a gap is noticed.
 name: Solver corpus
 
 on:
+  pull_request:
+    paths:
+      - "crates/encore-resolver/**"
+      - Cargo.lock
+      - .github/workflows/solver-corpus.yml
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
@@ -13,6 +19,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: actions/cache/restore@v4
@@ -22,7 +29,7 @@ jobs:
       - run: cargo test -p encore-resolver --release --test ejs_players -- --nocapture
         env:
           ENCORE_EJS_PLAYERS: ${{ runner.temp }}/ejs-players
-          ENCORE_EJS_STRICT: "1"
+          ENCORE_EJS_STRICT: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: actions/cache/save@v4
         if: always()
         with:
