@@ -163,7 +163,8 @@
       {/if}
       <div class="rail"></div>
       {#if segs}
-        {#each segs as s (s.start)}
+        <!-- By place: two lines of a song can share a start time. -->
+        {#each segs as s, i (i)}
           {@const fill = Math.min(Math.max((shown - s.start) / (s.end - s.start), 0), 1)}
           <div class="seg {s.tier}" class:lit={hoverLine === s} style:left={pct(s.start)} style:width={pct(s.end - s.start)}>
             <i style:transform="scaleX({fill})"></i>
